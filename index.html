@@ -1,0 +1,2296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>茶武云端智能库存</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="茶武库存" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --bg: #f6f8f7;
+      --card: #ffffff;
+      --brand: #0f766e;
+      --brand-hover: #0d5e58;
+      --brand-soft: #ecfdf5;
+    }
+    html, body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+    }
+    .nav-active {
+      background: #ecfdf5;
+      color: #0f766e;
+      font-weight: 600;
+    }
+    .nav-active-mobile {
+      color: #0f766e;
+      font-weight: 600;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .fade-in { animation: fadeIn 0.18s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    body.locked > :not(#inventory-auth-gate) { display: none !important; }
+    #inventory-auth-gate { background: #0f172a; overflow-y: auto; }
+    #inventory-auth-card { margin: auto; }
+    #inventory-auth-card { box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row">
+
+  <!-- Desktop Sidebar -->
+  <aside class="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 bg-white border-r border-slate-200/80 min-h-screen sticky top-0 h-screen">
+    <div class="px-5 py-5 border-b border-slate-100 flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-teal-700 text-white flex items-center justify-center shadow-sm">
+        <i data-lucide="boxes" class="w-5 h-5"></i>
+      </div>
+      <div>
+        <div class="text-sm font-bold text-slate-900 leading-tight">云端智能库存</div>
+        <div class="text-[11px] text-teal-700 font-medium">Google Drive · AI 互通</div>
+      </div>
+    </div>
+
+    <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto" id="desktop-nav">
+      <button data-tab="overview" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-50 transition">
+        <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+        <span>今日概况</span>
+      </button>
+      <button data-tab="stock_in" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-50 transition">
+        <i data-lucide="package-plus" class="w-4 h-4"></i>
+        <span>入库登记</span>
+      </button>
+      <button data-tab="stock_out" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-50 transition">
+        <i data-lucide="package-minus" class="w-4 h-4"></i>
+        <span>出库登记</span>
+      </button>
+      <button data-tab="products" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-50 transition">
+        <i data-lucide="archive" class="w-4 h-4"></i>
+        <span>产品档案</span>
+      </button>
+      <button data-tab="query" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-50 transition">
+        <i data-lucide="scroll-text" class="w-4 h-4"></i>
+        <span>出入库流水</span>
+      </button>
+      <button data-tab="contacts" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-50 transition">
+        <i data-lucide="users" class="w-4 h-4"></i>
+        <span>供应商与客户</span>
+      </button>
+      <div class="pt-3 mt-3 border-t border-slate-100">
+        <div class="px-3 pb-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">迁移与集成</div>
+        <button data-tab="migration" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-50 transition">
+          <i data-lucide="file-up" class="w-4 h-4"></i>
+          <span>旧数据导入/导出</span>
+        </button>
+        <button data-tab="cloud_ai" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-50 transition">
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+          <span>云端同步 & AI 接口</span>
+        </button>
+      </div>
+    </nav>
+
+    <div class="p-4 border-t border-slate-100 bg-slate-50/70">
+      <div class="flex items-center gap-2 text-xs text-slate-600">
+        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+        <span id="sync-status-text">本地模式（未连接云端）</span>
+      </div>
+      <div class="text-[11px] text-slate-400 mt-1">已适配旧版 APK 5 张核心表结构</div>
+    </div>
+  </aside>
+
+  <!-- Main Area -->
+  <div class="flex-1 flex flex-col min-w-0 pb-20 lg:pb-6">
+    <!-- Top Header -->
+    <header class="bg-white/95 backdrop-blur border-b border-slate-200/80 sticky top-0 z-20 px-4 lg:px-8 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="lg:hidden w-8 h-8 rounded-lg bg-teal-700 text-white flex items-center justify-center shrink-0">
+          <i data-lucide="boxes" class="w-4 h-4"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 id="page-title" class="text-base lg:text-lg font-bold text-slate-900 truncate">今日概况</h1>
+          <p id="page-subtitle" class="text-xs text-slate-500 truncate hidden sm:block">基于原 APK 数据库升级 · 支持电脑端、手机端与 AI 共同读写</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="cloud-sync-btn" onclick="syncFromCloud(true)" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-medium text-emerald-800 transition">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">同步云端</span>
+        </button>
+        <button id="cloud-lock-btn" onclick="lockInventoryNow()" title="退出锁定并清除本机记住的密钥" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-600 transition">
+          <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">锁定</span>
+        </button>
+        <button onclick="switchTab('migration')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition">
+          <i data-lucide="upload" class="w-3.5 h-3.5 text-teal-700"></i>
+          <span class="hidden sm:inline">导入旧 CSV/Excel</span>
+          <span class="sm:hidden">导入</span>
+        </button>
+        <button onclick="switchTab('stock_out')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-medium shadow-sm transition">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          <span>快速出库</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Page Container -->
+    <main class="flex-1 px-4 lg:px-8 py-5 max-w-7xl w-full mx-auto space-y-5">
+
+      <!-- TAB: OVERVIEW -->
+      <section id="tab-overview" class="tab-panel fade-in space-y-5">
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 lg:gap-4" id="kpi-grid"></div>
+
+        <!-- Quick Banner -->
+        <div class="bg-gradient-to-r from-teal-700 to-emerald-700 rounded-2xl p-4 lg:p-5 text-white flex flex-col md:flex-row md:items-center md:justify-between gap-4 shadow-sm">
+          <div>
+            <div class="inline-flex items-center gap-1.5 text-[11px] font-medium bg-white/15 px-2.5 py-0.5 rounded-full mb-2">
+              <i data-lucide="check-circle-2" class="w-3 h-3"></i>
+              <span>已完整兼容你的旧版「库存系统.apk」数据格式</span>
+            </div>
+            <h2 class="text-base lg:text-lg font-bold">预览旧版 CSV / Excel，导出库存与流水</h2>
+            <p class="text-xs text-teal-100 mt-1">支持「出入库记录_*.csv」「库存总览_*.csv」及「产品信息 A–H 列 Excel」，并新增供应商/客户全量备份。</p>
+          </div>
+          <div class="flex flex-wrap gap-2 shrink-0">
+            <button onclick="switchTab('migration')" class="px-4 py-2 rounded-xl bg-white text-teal-800 text-xs font-semibold hover:bg-teal-50 transition shadow-sm">打开导入中心</button>
+            <button onclick="switchTab('cloud_ai')" class="px-4 py-2 rounded-xl bg-teal-800/70 hover:bg-teal-800 border border-white/20 text-white text-xs font-medium transition">查看云端 & AI 方案</button>
+          </div>
+        </div>
+
+        <!-- Charts & Low Stock -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 p-4 lg:p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">近 7 天出入库数量趋势</h3>
+                <p class="text-xs text-slate-500">按流水日期自动汇总</p>
+              </div>
+              <div class="flex items-center gap-3 text-xs">
+                <span class="flex items-center gap-1 text-slate-600"><span class="w-2.5 h-2.5 rounded-sm bg-teal-600"></span>入库</span>
+                <span class="flex items-center gap-1 text-slate-600"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500"></span>出库</span>
+              </div>
+            </div>
+            <div class="relative h-64">
+              <canvas id="trendChart"></canvas>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200/80 p-4 lg:p-5 shadow-sm flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-slate-900">低库存预警</h3>
+              <button onclick="switchTab('products'); setProductLowOnly(true);" class="text-xs text-teal-700 font-medium hover:underline">查看全部</button>
+            </div>
+            <div id="low-stock-list" class="space-y-2.5 flex-1 overflow-y-auto max-h-64"></div>
+          </div>
+        </div>
+
+        <!-- Recent Records -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 lg:p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-bold text-slate-900">最近出入库动态</h3>
+            <button onclick="switchTab('query')" class="text-xs text-teal-700 font-medium hover:underline">完整流水查询</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="text-xs text-slate-500 bg-slate-50 border-b border-slate-100">
+                <tr>
+                  <th class="py-2.5 px-3 font-medium">单号</th>
+                  <th class="py-2.5 px-3 font-medium">类型</th>
+                  <th class="py-2.5 px-3 font-medium">产品</th>
+                  <th class="py-2.5 px-3 font-medium text-right">数量</th>
+                  <th class="py-2.5 px-3 font-medium">往来方</th>
+                  <th class="py-2.5 px-3 font-medium">时间</th>
+                </tr>
+              </thead>
+              <tbody id="recent-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: STOCK IN -->
+      <section id="tab-stock_in" class="tab-panel hidden fade-in space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-5">
+          <div class="lg:col-span-3 bg-white rounded-2xl border border-slate-200/80 p-4 lg:p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-teal-600"></span>
+                <span>新建入库单</span>
+              </h2>
+              <span id="in-billno-preview" class="text-xs font-mono bg-slate-100 text-slate-600 px-2.5 py-1 rounded-lg"></span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">供应商</label>
+                <select id="in-supplier" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">经办人</label>
+                <input id="in-operator" type="text" value="Pen" placeholder="经办人" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">入库日期时间</label>
+                <input id="in-time" type="datetime-local" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600" />
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <label class="text-xs font-semibold text-slate-700">入库产品明细</label>
+                <button type="button" onclick="addBillRow('in')" class="inline-flex items-center gap-1 text-xs font-medium text-teal-700 hover:text-teal-800">
+                  <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> 添加产品行
+                </button>
+              </div>
+              <div id="in-rows" class="space-y-2.5"></div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">整单备注</label>
+              <input id="in-remark" type="text" placeholder="可选：如物流单号、批次说明" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600" />
+            </div>
+
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
+              <div class="text-sm text-slate-600">合计金额：<span id="in-total" class="text-lg font-bold text-teal-700 tabular-nums">¥0.00</span></div>
+              <button type="button" onclick="submitStockIn()" class="px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold shadow-sm transition">确认提交入库</button>
+            </div>
+          </div>
+
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 p-4 lg:p-5 shadow-sm">
+            <h3 class="text-sm font-bold text-slate-900 mb-3">近期入库单</h3>
+            <div id="in-bills-list" class="space-y-2.5 max-h-[480px] overflow-y-auto"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: STOCK OUT -->
+      <section id="tab-stock_out" class="tab-panel hidden fade-in space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-5">
+          <div class="lg:col-span-3 bg-white rounded-2xl border border-slate-200/80 p-4 lg:p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                <span>新建出库单 / 发货单</span>
+              </h2>
+              <span id="out-billno-preview" class="text-xs font-mono bg-slate-100 text-slate-600 px-2.5 py-1 rounded-lg"></span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">出库对象 / 客户</label>
+                <select id="out-customer" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">经办人</label>
+                <input id="out-operator" type="text" value="Pen" placeholder="经办人" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">出库日期时间</label>
+                <input id="out-time" type="datetime-local" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500" />
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <label class="text-xs font-semibold text-slate-700">出库产品明细</label>
+                <button type="button" onclick="addBillRow('out')" class="inline-flex items-center gap-1 text-xs font-medium text-amber-700 hover:text-amber-800">
+                  <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> 添加产品行
+                </button>
+              </div>
+              <div id="out-rows" class="space-y-2.5"></div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">整单备注</label>
+              <input id="out-remark" type="text" placeholder="可选：如物流运单号、FBA 货件编号" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500" />
+            </div>
+
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
+              <div class="text-sm text-slate-600">合计金额：<span id="out-total" class="text-lg font-bold text-amber-600 tabular-nums">¥0.00</span></div>
+              <button type="button" onclick="submitStockOut(false)" class="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold shadow-sm transition">确认提交出库</button>
+            </div>
+          </div>
+
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 p-4 lg:p-5 shadow-sm">
+            <h3 class="text-sm font-bold text-slate-900 mb-3">近期出库单（支持导出销售单）</h3>
+            <div id="out-bills-list" class="space-y-2.5 max-h-[480px] overflow-y-auto"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: PRODUCTS -->
+      <section id="tab-products" class="tab-panel hidden fade-in space-y-4">
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
+          <div class="flex flex-wrap items-center gap-2 flex-1">
+            <div class="relative flex-1 min-w-[200px] max-w-sm">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="prod-search" oninput="renderProducts()" type="text" placeholder="搜索产品名称、编码或分类..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600" />
+            </div>
+            <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer select-none">
+              <input id="prod-low-only" type="checkbox" onchange="renderProducts()" class="rounded text-teal-600 focus:ring-teal-500" />
+              <span>仅显示低库存/缺货</span>
+            </label>
+          </div>
+          <button onclick="openProductModal()" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-medium shadow-sm transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>新增产品</span>
+          </button>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="text-xs text-slate-500 bg-slate-50 border-b border-slate-100">
+                <tr>
+                  <th class="py-3 px-4 font-medium">编码</th>
+                  <th class="py-3 px-4 font-medium">产品名称 / 规格</th>
+                  <th class="py-3 px-4 font-medium">分类</th>
+                  <th class="py-3 px-4 font-medium text-right">当前库存</th>
+                  <th class="py-3 px-4 font-medium text-right">预警线</th>
+                  <th class="py-3 px-4 font-medium text-right">参考单价</th>
+                  <th class="py-3 px-4 font-medium">状态</th>
+                  <th class="py-3 px-4 font-medium text-right">操作</th>
+                </tr>
+              </thead>
+              <tbody id="prod-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: QUERY LEDGER -->
+      <section id="tab-query" class="tab-panel hidden fade-in space-y-4">
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm flex flex-wrap gap-3 items-end">
+          <div class="flex-1 min-w-[180px]">
+            <label class="block text-[11px] font-medium text-slate-500 mb-1">关键词</label>
+            <input id="q-keyword" oninput="renderQuery()" type="text" placeholder="产品名、单号、联系方、备注..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-500 mb-1">类型</label>
+            <select id="q-type" onchange="renderQuery()" class="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none">
+              <option value="all">全部流水</option>
+              <option value="in">仅入库</option>
+              <option value="out">仅出库</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-500 mb-1">开始日期</label>
+            <input id="q-start" onchange="renderQuery()" type="date" class="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-500 mb-1">结束日期</label>
+            <input id="q-end" onchange="renderQuery()" type="date" class="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <button onclick="resetQuery()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50">重置</button>
+          <button onclick="exportStockRecordsCsv()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-medium">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i> 导出 CSV
+          </button>
+        </div>
+
+        <div id="q-stats" class="text-xs text-slate-600 px-1"></div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="text-xs text-slate-500 bg-slate-50 border-b border-slate-100">
+                <tr>
+                  <th class="py-3 px-4 font-medium">单号</th>
+                  <th class="py-3 px-4 font-medium">类型</th>
+                  <th class="py-3 px-4 font-medium">产品名称</th>
+                  <th class="py-3 px-4 font-medium text-right">数量</th>
+                  <th class="py-3 px-4 font-medium text-right">单价</th>
+                  <th class="py-3 px-4 font-medium text-right">金额</th>
+                  <th class="py-3 px-4 font-medium">联系方</th>
+                  <th class="py-3 px-4 font-medium">经办人</th>
+                  <th class="py-3 px-4 font-medium">时间</th>
+                  <th class="py-3 px-4 font-medium">备注</th>
+                </tr>
+              </thead>
+              <tbody id="q-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: CONTACTS -->
+      <section id="tab-contacts" class="tab-panel hidden fade-in space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="inline-flex bg-white p-1 rounded-xl border border-slate-200/80 shadow-sm w-fit">
+            <button id="ct-tab-suppliers" onclick="switchContactType('suppliers')" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-teal-700 text-white transition">供应商档案</button>
+            <button id="ct-tab-customers" onclick="switchContactType('customers')" class="px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-50 transition">出库对象 / 客户</button>
+          </div>
+          <button onclick="openContactModal()" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-medium shadow-sm transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span id="ct-add-label">新增供应商</span>
+          </button>
+        </div>
+
+        <div id="contacts-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </section>
+
+      <!-- TAB: MIGRATION (LEGACY APK IMPORT/EXPORT) -->
+      <section id="tab-migration" class="tab-panel hidden fade-in space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-5">
+          <!-- Import Zone -->
+          <div class="lg:col-span-3 bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">导入旧版 APK 导出的数据</h2>
+              <p class="text-xs text-slate-500 mt-0.5">云端仅预览文件，不会写入或替换库存。</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">导入类型</label>
+                <select id="import-type" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600">
+                  <option value="auto">✨ 自动识别（推荐）</option>
+                  <option value="records_csv">出入库记录 CSV（旧 APK 标准格式）</option>
+                  <option value="summary_csv">库存总览 CSV（旧 APK 标准格式）</option>
+                  <option value="products_excel">产品信息 Excel/CSV（A–H 列）</option>
+                  <option value="suppliers_csv">供应商档案 CSV（新版扩展）</option>
+                  <option value="customers_csv">客户/出库对象档案 CSV（新版扩展）</option>
+                  <option value="cloud_json">全量云端备份 JSON（含 5 张表）</option>
+                </select>
+              </div>
+              <div class="flex items-end">
+                <label class="inline-flex items-center gap-2 text-xs text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 w-full cursor-pointer">
+                  <input id="import-init-stock" type="checkbox" checked class="rounded text-teal-600" />
+                  <span>导入「库存总览」时同步生成期初入库</span>
+                </label>
+              </div>
+            </div>
+
+            <div id="dropzone" onclick="document.getElementById('file-input').click()" class="border-2 border-dashed border-slate-300 hover:border-teal-600 hover:bg-teal-50/40 rounded-2xl p-8 text-center cursor-pointer transition">
+              <input id="file-input" type="file" accept=".csv,.xlsx,.xls,.json" class="hidden" onchange="handleImportFile(this.files[0])" />
+              <div class="w-12 h-12 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="file-spreadsheet" class="w-6 h-6"></i>
+              </div>
+              <div class="text-sm font-semibold text-slate-800">点击选择文件，或直接把文件拖到这里</div>
+              <div class="text-xs text-slate-500 mt-1">支持 .csv (UTF-8 / GBK)、.xlsx / .xls、.json</div>
+            </div>
+
+            <!-- Sample Test Downloads -->
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <span class="text-slate-500">想先试试导入效果？</span>
+              <button onclick="downloadSampleRecordsCsv()" class="text-teal-700 font-medium hover:underline">下载示例「出入库记录.csv」</button>
+              <span class="text-slate-300">|</span>
+              <button onclick="downloadSampleSummaryCsv()" class="text-teal-700 font-medium hover:underline">下载示例「库存总览.csv」</button>
+            </div>
+
+            <!-- Preview Area -->
+            <div id="import-preview" class="hidden space-y-3 pt-3 border-t border-slate-100">
+              <div class="flex items-center justify-between gap-2">
+                <div id="import-preview-title" class="text-sm font-bold text-slate-900"></div>
+                <div class="flex gap-2">
+                  <button onclick="clearImportPreview()" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50">取消</button>
+                  <button onclick="commitImport()" class="px-4 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold">确认导入数据</button>
+                </div>
+              </div>
+              <div class="overflow-x-auto max-h-60 border border-slate-200 rounded-xl">
+                <table id="import-preview-table" class="w-full text-xs text-left"></table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Export Zone & Format Spec -->
+          <div class="lg:col-span-2 space-y-4">
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-3">
+              <h3 class="text-sm font-bold text-slate-900">数据导出（兼容旧版 + 云端全量）</h3>
+              <button onclick="exportCloudJson()" class="w-full flex items-center justify-between px-4 py-3 rounded-xl border border-teal-200 bg-teal-50/70 hover:bg-teal-50 text-left transition">
+                <div>
+                  <div class="text-sm font-semibold text-teal-900">全量云端备份 (.json)</div>
+                  <div class="text-[11px] text-teal-700">含产品、出入库单号、供应商、客户 5 张完整表</div>
+                </div>
+                <i data-lucide="download" class="w-4 h-4 text-teal-700"></i>
+              </button>
+              <button onclick="exportStockRecordsCsv()" class="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-left transition">
+                <div>
+                  <div class="text-xs font-semibold text-slate-800">导出「出入库记录」CSV</div>
+                  <div class="text-[11px] text-slate-500">UTF-8 BOM，Excel 直开不乱码</div>
+                </div>
+                <i data-lucide="file-text" class="w-4 h-4 text-slate-500"></i>
+              </button>
+              <button onclick="exportStockSummaryCsv()" class="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-left transition">
+                <div>
+                  <div class="text-xs font-semibold text-slate-800">导出「库存总览」CSV</div>
+                  <div class="text-[11px] text-slate-500">与旧版 APK 列顺序 100% 一致</div>
+                </div>
+                <i data-lucide="table" class="w-4 h-4 text-slate-500"></i>
+              </button>
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="exportContactsCsv('suppliers')" class="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700">导出供应商 CSV</button>
+                <button onclick="exportContactsCsv('customers')" class="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700">导出客户 CSV</button>
+              </div>
+              <button onclick="resetDemoData()" class="w-full mt-1 px-3 py-2 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-medium transition">重置为初始演示数据</button>
+            </div>
+
+            <div class="bg-slate-900 text-slate-100 rounded-2xl p-4 space-y-2 text-xs">
+              <div class="font-semibold text-emerald-300 flex items-center gap-1.5">
+                <i data-lucide="shield-check" class="w-4 h-4"></i>
+                <span>已对齐原 APK 字段规范</span>
+              </div>
+              <p class="text-slate-300 leading-relaxed">
+                <strong>出入库记录 CSV：</strong>序号, 类型, 产品名称, 单位, 数量, 单价, 总金额, 联系方, 操作员, 备注, 日期
+              </p>
+              <p class="text-slate-300 leading-relaxed">
+                <strong>库存总览 CSV：</strong>产品编码, 产品名称, 单位, 分类, 当前库存, 最低库存, 参考单价
+              </p>
+              <p class="text-slate-300 leading-relaxed">
+                <strong>产品 Excel (A–H)：</strong>名称, 编码, 规格型号, 单位, 分类, 参考单价, 最低库存预警, 备注
+              </p>
+              <p class="text-amber-300/90 text-[11px] pt-1">
+                建议迁移顺序：① 产品/库存总览 → ② 供应商与客户档案 → ③ 出入库记录 CSV
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: CLOUD SYNC & AI API -->
+      <section id="tab-cloud_ai" class="tab-panel hidden fade-in space-y-5">
+        <!-- Architecture Overview -->
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Google 云端硬盘互通架构（零服务器成本方案）</h2>
+            <p class="text-xs text-slate-500 mt-0.5">用一个存放在你 Google Drive 里的 Google Sheet 当统一数据库，电脑端、手机端、AI 助手全部读写同一份实时数据。</p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div class="rounded-xl border border-slate-200 p-4 bg-slate-50/70">
+              <div class="font-bold text-slate-900 mb-1 flex items-center gap-1.5">
+                <i data-lucide="smartphone" class="w-4 h-4 text-teal-700"></i>
+                <span>① 前端入口（电脑 + 手机）</span>
+              </div>
+              <p class="text-slate-600 leading-relaxed">当前这套响应式 Web 应用直接部署到移动端桌面（PWA）或浏览器收藏夹，无需再分别维护两套代码。</p>
+            </div>
+            <div class="rounded-xl border border-teal-200 p-4 bg-teal-50/60">
+              <div class="font-bold text-teal-900 mb-1 flex items-center gap-1.5">
+                <i data-lucide="cloud" class="w-4 h-4 text-teal-700"></i>
+                <span>② Google 云端数据层</span>
+              </div>
+              <p class="text-teal-800 leading-relaxed">Google Drive 存放 1 个表格（含 <code class="bg-white/70 px-1 rounded">products</code>、<code class="bg-white/70 px-1 rounded">stock_in</code>、<code class="bg-white/70 px-1 rounded">stock_out</code>、<code class="bg-white/70 px-1 rounded">suppliers</code>、<code class="bg-white/70 px-1 rounded">customers</code> 5 个 Sheet）+ Apps Script HTTPS 接口。</p>
+            </div>
+            <div class="rounded-xl border border-amber-200 p-4 bg-amber-50/60">
+              <div class="font-bold text-amber-900 mb-1 flex items-center gap-1.5">
+                <i data-lucide="bot" class="w-4 h-4 text-amber-700"></i>
+                <span>③ AI 自动出货通道</span>
+              </div>
+              <p class="text-amber-800 leading-relaxed">你只需要跟 AI 说「给 Amazon US 出库 30 罐白茶」，AI 即可调用同一套 API 写单扣库存并返回单号。</p>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-500">下方仅演练指令。云端登记请使用入库、出库页面或授权客户端。</p>
+        </div>
+
+        <!-- Interactive AI Outbound Simulator -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="sparkles" class="w-4 h-4 text-teal-700"></i>
+                <span>AI 出货指令演练（模拟）</span>
+              </h3>
+              <span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium">可点击执行</span>
+            </div>
+
+            <div class="space-y-2">
+              <label class="block text-xs text-slate-600">输入自然语言出货指令，或点下面预设：</label>
+              <div class="flex gap-2">
+                <input id="ai-cmd-input" type="text" value="给 FBA 出库 20 斤 龙井B" class="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600" />
+                <button onclick="parseAiCommand()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shrink-0">解析指令</button>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button onclick="setAiPreset('给 FBA 出库 20 斤 龙井B')" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">预设1：FBA 出库</button>
+                <button onclick="setAiPreset('给 跨境电商 出库 1.5 斤 凤庆滇红A级')" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">预设2：独立站发货</button>
+                <button onclick="setAiPreset('查一下当前库存')" class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700">预设3：查询库存</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="text-[11px] font-semibold text-slate-500 mb-1">AI 生成的结构化 API 请求 Payload：</div>
+              <pre id="ai-payload-box" class="bg-slate-900 text-emerald-300 text-xs p-3.5 rounded-xl overflow-x-auto leading-relaxed"></pre>
+            </div>
+
+            <button id="ai-exec-btn" onclick="executeAiPayload()" class="w-full py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition">模拟 AI 执行（不写入云端）</button>
+          </div>
+
+          <p class="text-sm text-slate-600">正式接入请使用配套的加固版 Code.gs 与本地客户端，切勿在网页示例中填写密钥。</p>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur border-t border-slate-200 flex items-center justify-around py-1.5 px-1 z-30">
+    <button data-tab="overview" class="mob-nav-btn flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] text-slate-500">
+      <i data-lucide="layout-dashboard" class="w-4 h-4"></i><span>概况</span>
+    </button>
+    <button data-tab="stock_in" class="mob-nav-btn flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] text-slate-500">
+      <i data-lucide="package-plus" class="w-4 h-4"></i><span>入库</span>
+    </button>
+    <button data-tab="stock_out" class="mob-nav-btn flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] text-slate-500">
+      <i data-lucide="package-minus" class="w-4 h-4"></i><span>出库</span>
+    </button>
+    <button data-tab="products" class="mob-nav-btn flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] text-slate-500">
+      <i data-lucide="archive" class="w-4 h-4"></i><span>产品</span>
+    </button>
+    <button data-tab="migration" class="mob-nav-btn flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] text-slate-500">
+      <i data-lucide="file-up" class="w-4 h-4"></i><span>迁移</span>
+    </button>
+    <button data-tab="cloud_ai" class="mob-nav-btn flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] text-slate-500">
+      <i data-lucide="sparkles" class="w-4 h-4"></i><span>AI</span>
+    </button>
+  </nav>
+
+  <!-- Modal Container -->
+  <div id="modal-backdrop" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+    <div id="modal-box" class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full max-h-[90vh] overflow-y-auto p-5 space-y-4 fade-in"></div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[60] space-y-2 pointer-events-none"></div>
+
+  <!-- API_TOKEN unlock gate: rendered by the Apps Script deployment only -->
+  <div id="inventory-auth-gate" style="display:none;position:fixed;inset:0;z-index:9999;align-items:center;justify-content:center;padding:16px;">
+    <form id="inventory-auth-card" onsubmit="unlockInventory(event)" style="width:100%;max-width:420px;background:#fff;border-radius:20px;padding:24px;">
+      <div style="width:44px;height:44px;border-radius:14px;background:#0f766e;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;margin-bottom:14px;">茶</div>
+      <h2 style="margin:0 0 8px;font-size:18px;font-weight:700;color:#0f172a;">解锁茶武云端库存</h2>
+      <p style="margin:0 0 14px;font-size:13px;line-height:1.7;color:#64748b;">请输入安全配置中的 <code>API_TOKEN</code>。业务库存数据不落本地缓存，始终实时读写云端。</p>
+      <label for="inventory-api-token" style="display:block;margin-bottom:6px;font-size:12px;font-weight:600;color:#334155;">API_TOKEN</label>
+      <input id="inventory-api-token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="粘贴你的随机强密钥" style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:12px;padding:11px 12px;font-size:14px;outline:none;" />
+      <label style="display:flex;align-items:flex-start;gap:8px;margin-top:12px;font-size:12px;line-height:1.5;color:#334155;cursor:pointer;user-select:none;">
+        <input id="inventory-remember-token" type="checkbox" style="margin-top:2px;width:15px;height:15px;accent-color:#0f766e;cursor:pointer;" />
+        <span>在本机记住密钥（下次打开免重输；仅限本人锁屏手机/私密设备勾选）</span>
+      </label>
+      <p id="inventory-auth-error" role="alert" style="min-height:18px;margin:8px 0 4px;font-size:12px;color:#b91c1c;"></p>
+      <button id="inventory-auth-submit" type="submit" style="width:100%;border:0;border-radius:12px;background:#0f766e;color:#fff;padding:11px 16px;font-size:14px;font-weight:600;cursor:pointer;">解锁并同步云端库存</button>
+      <p style="margin:12px 0 0;font-size:11px;line-height:1.6;color:#94a3b8;">未勾选时仅在当前会话有效；随时可点右上角「锁定」一键清除本机密钥。</p>
+    </form>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'inventory_cloud_v3_real_state';
+
+    function html_(value) {
+      return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function nowLocalInput() {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function fmtTime(iso) {
+      if (!iso) return '';
+      return String(iso).replace('T', ' ').slice(0, 16);
+    }
+
+    function fmtDate(iso) {
+      if (!iso) return '';
+      return String(iso).slice(0, 10);
+    }
+
+    function fmtMoney(n) {
+      const val = Number(n) || 0;
+      return '¥' + val.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function getDefaultState() {
+      return {"products": [], "suppliers": [], "customers": [], "stock_in": [], "stock_out": []};
+    }
+
+    function isAppsScriptHost_() {
+      return typeof google !== 'undefined' && google.script && google.script.run;
+    }
+
+    function loadState() {
+      // Cloud mode must not embed or persist business data in browser storage.
+      if (IS_GAS) {
+        try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+        return getDefaultState();
+      }
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.products)) return parsed;
+        }
+      } catch (e) {}
+      return getDefaultState();
+    }
+
+    function saveState() {
+      if (IS_GAS) {
+        // Keep live cloud data in memory only; remove any legacy local cache.
+        try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+        return;
+      }
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    const CLOUD_API_URL = 'https://script.google.com/macros/s/AKfycbxPzmHy4pIfUYjf866CnQpC0GMjZ_FBH1L9oUdlQXO7HdYXbFAMyduhN82dKwu_43RJ8A/exec';
+    const IS_GAS = true;
+    let state = loadState();
+    let currentTab = 'overview';
+    let contactType = 'suppliers';
+    let trendChart = null;
+    let pendingImport = null;
+    let currentAiPayload = null;
+    let inBillRows = [];
+    let outBillRows = [];
+
+    function nextId(arr) {
+      return arr.length ? Math.max(...arr.map(x => Number(x.id) || 0)) + 1 : 1;
+    }
+
+    function addQuantity_(a, b) {
+      const scale = 1e9;
+      const x = Math.round(a * scale), y = Math.round(b * scale);
+      if (Number.isSafeInteger(x) && Number.isSafeInteger(y) && Number.isSafeInteger(x + y) &&
+          x / scale === a && y / scale === b) return (x + y) / scale;
+      return a + b;
+    }
+
+    function getProductStock(productId) {
+      const pid = Number(productId);
+      let stock = 0;
+      state.stock_in.forEach(r => { if (Number(r.productId) === pid) stock = addQuantity_(stock, Number(r.quantity)); });
+      state.stock_out.forEach(r => { if (Number(r.productId) === pid) stock = addQuantity_(stock, -Number(r.quantity)); });
+      return stock;
+    }
+
+    function getProductById(id) {
+      return state.products.find(p => Number(p.id) === Number(id));
+    }
+
+    function genBillNo(prefix) {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const day = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+      const list = prefix === 'RK' ? state.stock_in : state.stock_out;
+      const base = prefix + '-' + day + '-';
+      let next = 1;
+      list.forEach(r => {
+        const b = String(r.billNo || '');
+        const suffix = b.slice(base.length);
+        if (b.startsWith(base) && /^\d{1,9}$/.test(suffix)) next = Math.max(next, Number(suffix) + 1);
+      });
+      return base + String(next).padStart(3, '0');
+    }
+
+    function toast(msg, type = 'success') {
+      const el = document.createElement('div');
+      const colors = {
+        success: 'bg-teal-700 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-800 text-white'
+      };
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl text-xs font-medium shadow-lg fade-in ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      document.getElementById('toast-container').appendChild(el);
+      setTimeout(() => { el.remove(); }, 2800);
+    }
+
+    const TAB_META = {
+      overview: ['今日概况', '基于原 APK 5 张核心表升级 · 电脑端、手机端与 AI 数据互通'],
+      stock_in: ['入库登记', '支持多行明细同时入库，自动生成 RK 单号并刷新库存'],
+      stock_out: ['出库登记', '支持库存不足二次确认、强制出库及一键导出销售单 CSV'],
+      products: ['产品档案', '实时核算可用库存与最低预警线，兼容旧版 Excel 导入'],
+      query: ['出入库流水', '解除旧版 1000 条查询限制，支持多维筛选与 CSV 导出'],
+      contacts: ['供应商与客户', '新增独立档案导出，补齐旧版 APK 迁移缺口'],
+      migration: ['旧数据导入 / 导出', '云端仅预览旧文件，支持导出当前数据'],
+      cloud_ai: ['云端同步 & AI 接口', 'Google Sheet 云端数据中枢 + AI 自动出货接口演练']
+    };
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tab}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.toggle('nav-active', btn.dataset.tab === tab);
+      });
+      document.querySelectorAll('.mob-nav-btn').forEach(btn => {
+        btn.classList.toggle('nav-active-mobile', btn.dataset.tab === tab);
+      });
+
+      const [t, s] = TAB_META[tab] || ['库存系统', ''];
+      document.getElementById('page-title').textContent = t;
+      document.getElementById('page-subtitle').textContent = s;
+
+      renderCurrentTab();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderCurrentTab() {
+      if (currentTab === 'overview') renderOverview();
+      else if (currentTab === 'stock_in') renderStockForm('in');
+      else if (currentTab === 'stock_out') renderStockForm('out');
+      else if (currentTab === 'products') renderProducts();
+      else if (currentTab === 'query') renderQuery();
+      else if (currentTab === 'contacts') renderContacts();
+      else if (currentTab === 'cloud_ai') parseAiCommand();
+    }
+
+    // ---- OVERVIEW ----
+    function renderOverview() {
+      const today = fmtDate(nowLocalInput());
+      const prodCount = state.products.length;
+      let totalValue = 0;
+      const lowItems = [];
+      state.products.forEach(p => {
+        const st = getProductStock(p.id);
+        totalValue += Math.max(0, st) * (Number(p.price) || 0);
+        if (st <= (Number(p.minStock) || 0)) lowItems.push({ ...p, stock: st });
+      });
+      const todayIn = state.stock_in.filter(r => fmtDate(r.inTime) === today).reduce((s, r) => s + (Number(r.quantity) || 0), 0);
+      const todayOut = state.stock_out.filter(r => fmtDate(r.outTime) === today).reduce((s, r) => s + (Number(r.quantity) || 0), 0);
+
+      const kpis = [
+        { label: '产品种类', val: `${prodCount} 种`, icon: 'archive', color: 'text-slate-900', bg: 'bg-slate-100 text-slate-700' },
+        { label: '库存总值', val: fmtMoney(totalValue), icon: 'wallet', color: 'text-teal-700', bg: 'bg-teal-50 text-teal-700' },
+        { label: '今日入库', val: `+${todayIn}`, icon: 'arrow-down-left', color: 'text-emerald-700', bg: 'bg-emerald-50 text-emerald-700' },
+        { label: '今日出库', val: `-${todayOut}`, icon: 'arrow-up-right', color: 'text-amber-600', bg: 'bg-amber-50 text-amber-700' },
+        { label: '低库存预警', val: `${lowItems.length} 种`, icon: 'alert-triangle', color: lowItems.length ? 'text-rose-600' : 'text-slate-700', bg: lowItems.length ? 'bg-rose-50 text-rose-600' : 'bg-slate-100 text-slate-600' }
+      ];
+
+      document.getElementById('kpi-grid').innerHTML = kpis.map(k => `
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-medium text-slate-500">${k.label}</span>
+            <div class="w-7 h-7 rounded-lg ${k.bg} flex items-center justify-center">
+              <i data-lucide="${k.icon}" class="w-3.5 h-3.5"></i>
+            </div>
+          </div>
+          <div class="text-lg lg:text-xl font-bold ${k.color} tabular-nums">${k.val}</div>
+        </div>
+      `).join('');
+
+      // Low stock list
+      const lowEl = document.getElementById('low-stock-list');
+      if (!lowItems.length) {
+        lowEl.innerHTML = `<div class="text-center py-8 text-xs text-slate-400">库存充足，暂无预警商品</div>`;
+      } else {
+        lowEl.innerHTML = lowItems.map(p => `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-rose-50/60 border border-rose-100">
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-slate-800 truncate">${html_(p.name)}</div>
+              <div class="text-[11px] text-slate-500">预警线：${html_(p.minStock)} ${html_(p.unit)}</div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-xs font-bold ${html_(p.stock <= 0 ? 'text-rose-700' : 'text-amber-700')} tabular-nums">${html_(p.stock)} ${html_(p.unit)}</div>
+              <div class="text-[10px] ${p.stock <= 0 ? 'text-rose-600' : 'text-amber-600'}">${p.stock <= 0 ? '缺货' : '低库存'}</div>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // Recent ledger
+      const combined = [
+        ...state.stock_in.map(r => ({ ...r, type: 'in', time: r.inTime, party: r.supplier })),
+        ...state.stock_out.map(r => ({ ...r, type: 'out', time: r.outTime, party: r.customer }))
+      ].sort((a, b) => String(b.time).localeCompare(String(a.time))).slice(0, 8);
+
+      document.getElementById('recent-tbody').innerHTML = combined.map(r => {
+        const p = getProductById(r.productId);
+        const badge = r.type === 'in'
+          ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700">入库</span>'
+          : '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700">出库</span>';
+        return `
+          <tr class="hover:bg-slate-50/70">
+            <td class="py-2.5 px-3 text-xs font-mono text-slate-500">${html_(r.billNo || '-')}</td>
+            <td class="py-2.5 px-3">${badge}</td>
+            <td class="py-2.5 px-3 text-xs font-medium text-slate-800">${html_(p ? p.name : '未知产品')}</td>
+            <td class="py-2.5 px-3 text-xs font-semibold text-right tabular-nums ${html_(r.type === 'in' ? 'text-emerald-700' : 'text-amber-700')}">${html_(r.type === 'in' ? '+' : '-')}${html_(r.quantity)} ${html_(p ? p.unit : '')}</td>
+            <td class="py-2.5 px-3 text-xs text-slate-600">${html_(r.party || '-')}</td>
+            <td class="py-2.5 px-3 text-xs text-slate-400 tabular-nums">${html_(fmtTime(r.time))}</td>
+          </tr>
+        `;
+      }).join('');
+
+      renderTrendChart();
+    }
+
+    function renderTrendChart() {
+      const ctx = document.getElementById('trendChart');
+      if (!ctx || !window.Chart) return;
+      const days = [];
+      const inData = [];
+      const outData = [];
+      const now = new Date();
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(now);
+        d.setDate(d.getDate() - i);
+        const pad = n => String(n).padStart(2, '0');
+        const key = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        days.push(`${d.getMonth() + 1}/${d.getDate()}`);
+        inData.push(state.stock_in.filter(r => fmtDate(r.inTime) === key).reduce((s, r) => s + (Number(r.quantity) || 0), 0));
+        outData.push(state.stock_out.filter(r => fmtDate(r.outTime) === key).reduce((s, r) => s + (Number(r.quantity) || 0), 0));
+      }
+      if (trendChart) trendChart.destroy();
+      trendChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: days,
+          datasets: [
+            { label: '入库数量', data: inData, backgroundColor: '#0d9488', borderRadius: 6, barPercentage: 0.7 },
+            { label: '出库数量', data: outData, backgroundColor: '#f59e0b', borderRadius: 6, barPercentage: 0.7 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    // ---- STOCK IN / OUT FORMS ----
+    function renderStockForm(mode) {
+      const isIn = mode === 'in';
+      const prefix = isIn ? 'RK' : 'CK';
+      document.getElementById(`${mode}-billno-preview`).textContent = genBillNo(prefix);
+      const timeEl = document.getElementById(`${mode}-time`);
+      if (!timeEl.value) timeEl.value = nowLocalInput();
+
+      const partyEl = document.getElementById(isIn ? 'in-supplier' : 'out-customer');
+      const parties = isIn ? state.suppliers : state.customers;
+      const curVal = partyEl.value;
+      partyEl.innerHTML = `<option value="">请选择${isIn ? '供应商' : '出库对象'}</option>` +
+        parties.map(c => `<option value="${html_(c.name)}" ${c.name === curVal ? 'selected' : ''}>${html_(c.name)}</option>`).join('');
+
+      const rows = isIn ? inBillRows : outBillRows;
+      if (!rows.length && state.products.length) {
+        rows.push({ productId: state.products[0].id, quantity: 10, price: state.products[0].price, remark: '' });
+      }
+      renderBillRows(mode);
+      renderBillsList(mode);
+    }
+
+    function addBillRow(mode) {
+      const rows = mode === 'in' ? inBillRows : outBillRows;
+      const p = state.products[0];
+      rows.push({ productId: p ? p.id : '', quantity: 1, price: p ? p.price : 0, remark: '' });
+      renderBillRows(mode);
+    }
+
+    function removeBillRow(mode, idx) {
+      const rows = mode === 'in' ? inBillRows : outBillRows;
+      if (rows.length <= 1) return;
+      rows.splice(idx, 1);
+      renderBillRows(mode);
+    }
+
+    function updateBillRow(mode, idx, field, value) {
+      const rows = mode === 'in' ? inBillRows : outBillRows;
+      rows[idx][field] = value;
+      if (field === 'productId') {
+        const p = getProductById(value);
+        if (p) rows[idx].price = p.price;
+        renderBillRows(mode);
+      } else {
+        updateBillTotal(mode);
+      }
+    }
+
+    function updateBillTotal(mode) {
+      const rows = mode === 'in' ? inBillRows : outBillRows;
+      const total = rows.reduce((s, r) => s + (Number(r.quantity) || 0) * (Number(r.price) || 0), 0);
+      document.getElementById(`${mode}-total`).textContent = fmtMoney(total);
+    }
+
+    function renderBillRows(mode) {
+      const rows = mode === 'in' ? inBillRows : outBillRows;
+      const container = document.getElementById(`${mode}-rows`);
+      container.innerHTML = rows.map((r, i) => {
+        const st = r.productId ? getProductStock(r.productId) : 0;
+        const p = getProductById(r.productId);
+        return `
+          <div class="grid grid-cols-12 gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 items-center">
+            <div class="col-span-12 sm:col-span-5">
+              <select onchange="updateBillRow('${mode}', ${i}, 'productId', this.value)" class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs">
+                ${state.products.map(pr => `<option value="${html_(pr.id)}" ${Number(pr.id) === Number(r.productId) ? 'selected' : ''}>${html_(pr.name)}（存:${getProductStock(pr.id)}${html_(pr.unit)}）</option>`).join('')}
+              </select>
+              <div class="text-[10px] text-slate-500 mt-0.5 pl-1">当前可用库存：${st} ${html_(p ? p.unit : '')}</div>
+            </div>
+            <div class="col-span-4 sm:col-span-2">
+              <input type="number" min="0.01" step="any" value="${html_(r.quantity)}" oninput="updateBillRow('${mode}', ${i}, 'quantity', this.value)" placeholder="数量" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs tabular-nums" />
+            </div>
+            <div class="col-span-4 sm:col-span-2">
+              <input type="number" min="0" step="0.01" value="${html_(r.price)}" oninput="updateBillRow('${mode}', ${i}, 'price', this.value)" placeholder="单价" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs tabular-nums" />
+            </div>
+            <div class="col-span-3 sm:col-span-2">
+              <input type="text" value="${html_(r.remark || '')}" oninput="updateBillRow('${mode}', ${i}, 'remark', this.value)" placeholder="行备注" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs" />
+            </div>
+            <div class="col-span-1 text-right">
+              <button type="button" onclick="removeBillRow('${mode}', ${i})" class="p-1 text-slate-400 hover:text-rose-600" title="删除此行">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      updateBillTotal(mode);
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function submitStockIn() {
+      const valid = inBillRows.filter(r => r.productId && Number(r.quantity) > 0);
+      if (!valid.length) return toast('请至少填写一行有效的入库产品', 'error');
+      const billNo = genBillNo('RK');
+      const supplier = document.getElementById('in-supplier').value;
+      const operator = document.getElementById('in-operator').value.trim() || 'Pen';
+      const inTime = document.getElementById('in-time').value || nowLocalInput();
+      const remark = document.getElementById('in-remark').value.trim();
+
+      valid.forEach(r => {
+        state.stock_in.push({
+          id: nextId(state.stock_in),
+          billNo,
+          productId: Number(r.productId),
+          quantity: Number(r.quantity),
+          price: Number(r.price) || 0,
+          supplier,
+          operator,
+          remark: r.remark || remark,
+          inTime,
+          createdAt: nowLocalInput()
+        });
+      });
+      saveState();
+      inBillRows = [];
+      document.getElementById('in-remark').value = '';
+      toast(`入库成功！单号 ${billNo}（${valid.length} 行）`);
+      renderStockForm('in');
+    }
+
+    function submitStockOut(force) {
+      const valid = outBillRows.filter(r => r.productId && Number(r.quantity) > 0);
+      if (!valid.length) return toast('请至少填写一行有效的出库产品', 'error');
+
+      if (!force) {
+        const shortages = valid.filter(r => Number(r.quantity) > getProductStock(r.productId));
+        if (shortages.length) {
+          const names = shortages.map(r => {
+            const p = getProductById(r.productId);
+            return `${p ? p.name : ''}（需 ${r.quantity} / 存 ${getProductStock(r.productId)}）`;
+          }).join('、');
+          return openModal(`
+            <h3 class="text-base font-bold text-slate-900">库存不足提示</h3>
+            <p class="text-xs text-slate-600 leading-relaxed">以下产品当前库存不足：<strong>${html_(names)}</strong>。是否仍然强制出库？</p>
+            <div class="flex justify-end gap-2 pt-2">
+              <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-600">取消</button>
+              <button onclick="closeModal(); submitStockOut(true);" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">强制出库</button>
+            </div>
+          `);
+        }
+      }
+
+      const billNo = genBillNo('CK');
+      const customer = document.getElementById('out-customer').value;
+      const operator = document.getElementById('out-operator').value.trim() || 'Pen';
+      const outTime = document.getElementById('out-time').value || nowLocalInput();
+      const remark = document.getElementById('out-remark').value.trim();
+
+      valid.forEach(r => {
+        state.stock_out.push({
+          id: nextId(state.stock_out),
+          billNo,
+          productId: Number(r.productId),
+          quantity: Number(r.quantity),
+          price: Number(r.price) || 0,
+          customer,
+          operator,
+          remark: r.remark || remark,
+          outTime,
+          createdAt: nowLocalInput()
+        });
+      });
+      saveState();
+      outBillRows = [];
+      document.getElementById('out-remark').value = '';
+      toast(`出库成功！单号 ${billNo}（${valid.length} 行）`);
+      renderStockForm('out');
+    }
+
+    function groupByBill(list, isIn) {
+      const map = new Map();
+      list.forEach(r => {
+        const key = r.billNo || ((isIn ? 'RK-' : 'CK-') + r.id);
+        if (!map.has(key)) {
+          map.set(key, { billNo: key, time: isIn ? r.inTime : r.outTime, party: isIn ? r.supplier : r.customer, operator: r.operator, items: [], total: 0 });
+        }
+        const g = map.get(key);
+        g.items.push(r);
+        g.total += (Number(r.quantity) || 0) * (Number(r.price) || 0);
+      });
+      return Array.from(map.values()).sort((a, b) => String(b.time).localeCompare(String(a.time)));
+    }
+
+    function renderBillsList(mode) {
+      const isIn = mode === 'in';
+      const bills = groupByBill(isIn ? state.stock_in : state.stock_out, isIn);
+      const el = document.getElementById(`${mode}-bills-list`);
+      if (!bills.length) {
+        el.innerHTML = `<div class="text-center py-8 text-xs text-slate-400">暂无单据</div>`;
+        return;
+      }
+      el.innerHTML = bills.map(b => `
+        <div class="p-3 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-mono font-semibold text-slate-800">${html_(b.billNo)}</span>
+            <span class="text-xs font-bold tabular-nums ${isIn ? 'text-teal-700' : 'text-amber-700'}">${fmtMoney(b.total)}</span>
+          </div>
+          <div class="text-[11px] text-slate-500 flex items-center justify-between">
+            <span>${html_(b.party || '未指定')} · ${html_(b.items.length)} 种产品</span>
+            <span>${html_(fmtTime(b.time))}</span>
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-1">
+            ${!isIn ? `<button data-bill="${html_(b.billNo)}" onclick="exportSalesBillCsv(this.dataset.bill)" class="text-[11px] text-teal-700 font-medium hover:underline">导出销售单CSV</button>` : ''}
+            <button data-bill="${html_(b.billNo)}" onclick="deleteBill('${mode}', this.dataset.bill)" class="text-[11px] text-rose-600 hover:underline">撤销整单</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function deleteBill(mode, billNo) {
+      const isIn = mode === 'in';
+      openModal(`
+        <h3 class="text-base font-bold text-slate-900">确认撤销单据</h3>
+        <p class="text-xs text-slate-600">确定删除单号 <strong class="font-mono">${html_(billNo)}</strong>？撤销后对应库存将自动还原，无法恢复。</p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-600">取消</button>
+          <button data-bill="${html_(billNo)}" onclick="confirmDeleteBill('${mode}', this.dataset.bill)" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">确认撤销</button>
+        </div>
+      `);
+    }
+
+    function confirmDeleteBill(mode, billNo) {
+      if (mode === 'in') state.stock_in = state.stock_in.filter(r => r.billNo !== billNo);
+      else state.stock_out = state.stock_out.filter(r => r.billNo !== billNo);
+      saveState();
+      closeModal();
+      toast(`已撤销单据 ${billNo}`);
+      renderStockForm(mode);
+    }
+
+    // ---- PRODUCTS ----
+    function setProductLowOnly(val) {
+      document.getElementById('prod-low-only').checked = !!val;
+      renderProducts();
+    }
+
+    function renderProducts() {
+      const kw = (document.getElementById('prod-search').value || '').trim().toLowerCase();
+      const lowOnly = document.getElementById('prod-low-only').checked;
+      const list = state.products.map(p => ({ ...p, stock: getProductStock(p.id) })).filter(p => {
+        if (kw && !(`${p.name} ${p.code} ${p.category} ${p.spec}`.toLowerCase().includes(kw))) return false;
+        if (lowOnly && p.stock > (Number(p.minStock) || 0)) return false;
+        return true;
+      });
+      const tbody = document.getElementById('prod-tbody');
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-xs text-slate-400">没有找到符合条件的产品</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = list.map(p => {
+        let badge = '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700">正常</span>';
+        if (p.stock <= 0) badge = '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-rose-50 text-rose-700">缺货</span>';
+        else if (p.stock <= (Number(p.minStock) || 0)) badge = '<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700">低库存</span>';
+        return `
+          <tr class="hover:bg-slate-50/70">
+            <td class="py-3 px-4 text-xs font-mono text-slate-500">${html_(p.code || '-')}</td>
+            <td class="py-3 px-4">
+              <div class="text-xs font-semibold text-slate-900">${html_(p.name)}</div>
+              <div class="text-[11px] text-slate-400">${html_(p.spec || p.remark || '')}</div>
+            </td>
+            <td class="py-3 px-4 text-xs text-slate-600">${html_(p.category || '未分类')}</td>
+            <td class="py-3 px-4 text-xs font-bold text-right tabular-nums ${html_(p.stock <= 0 ? 'text-rose-600' : 'text-slate-900')}">${html_(p.stock)} ${html_(p.unit)}</td>
+            <td class="py-3 px-4 text-xs text-right text-slate-500 tabular-nums">${html_(p.minStock)} ${html_(p.unit)}</td>
+            <td class="py-3 px-4 text-xs text-right text-slate-700 tabular-nums">${fmtMoney(p.price)}</td>
+            <td class="py-3 px-4">${badge}</td>
+            <td class="py-3 px-4 text-right space-x-2">
+              <button onclick="openProductModal(${Number(p.id)})" class="text-xs text-teal-700 hover:underline">编辑</button>
+              <button onclick="deleteProduct(${Number(p.id)})" class="text-xs text-rose-600 hover:underline">删除</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openProductModal(id = null) {
+      const p = id ? getProductById(id) : { name: '', code: '', spec: '', unit: '个', category: '未分类', price: 0, minStock: 10, remark: '' };
+      openModal(`
+        <h3 class="text-base font-bold text-slate-900">${id ? '编辑产品档案' : '新增产品档案'}</h3>
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <div class="col-span-2">
+            <label class="block text-slate-600 mb-1">产品名称 *</label>
+            <input id="mp-name" value="${html_(p.name)}" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-slate-600 mb-1">产品编码</label>
+            <input id="mp-code" value="${html_(p.code)}" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-slate-600 mb-1">规格型号</label>
+            <input id="mp-spec" value="${html_(p.spec)}" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-slate-600 mb-1">单位</label>
+            <input id="mp-unit" value="${html_(p.unit)}" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-slate-600 mb-1">分类</label>
+            <input id="mp-cat" value="${html_(p.category)}" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-slate-600 mb-1">参考单价</label>
+            <input id="mp-price" type="number" step="0.01" value="${html_(p.price)}" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-slate-600 mb-1">最低库存预警</label>
+            <input id="mp-min" type="number" value="${html_(p.minStock)}" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+          </div>
+          <div class="col-span-2">
+            <label class="block text-slate-600 mb-1">备注</label>
+            <input id="mp-remark" value="${html_(p.remark)}" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-600">取消</button>
+          <button onclick="saveProduct(${id || 'null'})" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold">保存</button>
+        </div>
+      `);
+    }
+
+    function saveProduct(id) {
+      const name = document.getElementById('mp-name').value.trim();
+      if (!name) return toast('产品名称不能为空', 'error');
+      const data = {
+        name,
+        code: document.getElementById('mp-code').value.trim(),
+        spec: document.getElementById('mp-spec').value.trim(),
+        unit: document.getElementById('mp-unit').value.trim() || '个',
+        category: document.getElementById('mp-cat').value.trim() || '未分类',
+        price: Number(document.getElementById('mp-price').value) || 0,
+        minStock: Number(document.getElementById('mp-min').value) || 0,
+        remark: document.getElementById('mp-remark').value.trim()
+      };
+      if (id) {
+        const idx = state.products.findIndex(x => Number(x.id) === Number(id));
+        if (idx >= 0) state.products[idx] = { ...state.products[idx], ...data };
+        toast('产品更新成功');
+      } else {
+        state.products.push({ id: nextId(state.products), ...data, createdAt: nowLocalInput() });
+        toast('产品添加成功');
+      }
+      saveState();
+      closeModal();
+      renderProducts();
+    }
+
+    function deleteProduct(id) {
+      const p = getProductById(id);
+      if (!p) return;
+      openModal(`
+        <h3 class="text-base font-bold text-slate-900">删除产品确认</h3>
+        <p class="text-xs text-slate-600">确定删除「<strong>${html_(p.name)}</strong>」？相关出入库流水也会一并移除。</p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-600">取消</button>
+          <button onclick="confirmDeleteProduct(${Number(id)})" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">确认删除</button>
+        </div>
+      `);
+    }
+
+    function confirmDeleteProduct(id) {
+      state.products = state.products.filter(x => Number(x.id) !== Number(id));
+      state.stock_in = state.stock_in.filter(x => Number(x.productId) !== Number(id));
+      state.stock_out = state.stock_out.filter(x => Number(x.productId) !== Number(id));
+      saveState();
+      closeModal();
+      toast('产品已删除');
+      renderProducts();
+    }
+
+    // ---- QUERY LEDGER ----
+    function resetQuery() {
+      document.getElementById('q-keyword').value = '';
+      document.getElementById('q-type').value = 'all';
+      document.getElementById('q-start').value = '';
+      document.getElementById('q-end').value = '';
+      renderQuery();
+    }
+
+    function renderQuery() {
+      const kw = (document.getElementById('q-keyword').value || '').trim().toLowerCase();
+      const type = document.getElementById('q-type').value;
+      const start = document.getElementById('q-start').value;
+      const end = document.getElementById('q-end').value;
+
+      let rows = [
+        ...state.stock_in.map(r => ({ ...r, type: 'in', time: r.inTime, party: r.supplier })),
+        ...state.stock_out.map(r => ({ ...r, type: 'out', time: r.outTime, party: r.customer }))
+      ].map(r => {
+        const p = getProductById(r.productId);
+        return { ...r, pname: p ? p.name : '未知产品', unit: p ? p.unit : '' };
+      }).filter(r => {
+        if (type !== 'all' && r.type !== type) return false;
+        const d = fmtDate(r.time);
+        if (start && d < start) return false;
+        if (end && d > end) return false;
+        if (kw && !(`${r.billNo} ${r.pname} ${r.party} ${r.operator} ${r.remark}`.toLowerCase().includes(kw))) return false;
+        return true;
+      }).sort((a, b) => String(b.time).localeCompare(String(a.time)));
+
+      const sumIn = rows.filter(r => r.type === 'in').reduce((s, r) => s + (Number(r.quantity) || 0) * (Number(r.price) || 0), 0);
+      const sumOut = rows.filter(r => r.type === 'out').reduce((s, r) => s + (Number(r.quantity) || 0) * (Number(r.price) || 0), 0);
+      document.getElementById('q-stats').innerHTML = `共筛选出 <strong>${rows.length}</strong> 条流水（无 1000 条上限） · 入库额：<span class="text-teal-700 font-semibold">${fmtMoney(sumIn)}</span> · 出库额：<span class="text-amber-700 font-semibold">${fmtMoney(sumOut)}</span>`;
+
+      const tbody = document.getElementById('q-tbody');
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="10" class="text-center py-8 text-xs text-slate-400">没有符合条件的流水记录</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = rows.map(r => `
+        <tr class="hover:bg-slate-50/70">
+          <td class="py-2.5 px-4 text-xs font-mono text-slate-500">${html_(r.billNo || '-')}</td>
+          <td class="py-2.5 px-4">${r.type === 'in' ? '<span class="px-2 py-0.5 rounded-full text-[11px] bg-emerald-50 text-emerald-700 font-medium">入库</span>' : '<span class="px-2 py-0.5 rounded-full text-[11px] bg-amber-50 text-amber-700 font-medium">出库</span>'}</td>
+          <td class="py-2.5 px-4 text-xs font-medium text-slate-800">${html_(r.pname)}</td>
+          <td class="py-2.5 px-4 text-xs text-right font-semibold tabular-nums">${html_(r.quantity)} ${html_(r.unit)}</td>
+          <td class="py-2.5 px-4 text-xs text-right tabular-nums">${fmtMoney(r.price)}</td>
+          <td class="py-2.5 px-4 text-xs text-right font-semibold tabular-nums">${fmtMoney((Number(r.quantity) || 0) * (Number(r.price) || 0))}</td>
+          <td class="py-2.5 px-4 text-xs text-slate-600">${html_(r.party || '-')}</td>
+          <td class="py-2.5 px-4 text-xs text-slate-600">${html_(r.operator || '-')}</td>
+          <td class="py-2.5 px-4 text-xs text-slate-400 tabular-nums">${html_(fmtTime(r.time))}</td>
+          <td class="py-2.5 px-4 text-xs text-slate-500">${html_(r.remark || '-')}</td>
+        </tr>
+      `).join('');
+    }
+
+    // ---- CONTACTS ----
+    function switchContactType(t) {
+      contactType = t;
+      document.getElementById('ct-tab-suppliers').className = t === 'suppliers' ? 'px-4 py-1.5 rounded-lg text-xs font-semibold bg-teal-700 text-white transition' : 'px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-50 transition';
+      document.getElementById('ct-tab-customers').className = t === 'customers' ? 'px-4 py-1.5 rounded-lg text-xs font-semibold bg-teal-700 text-white transition' : 'px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-50 transition';
+      document.getElementById('ct-add-label').textContent = t === 'suppliers' ? '新增供应商' : '新增出库对象';
+      renderContacts();
+    }
+
+    function renderContacts() {
+      const list = state[contactType];
+      const grid = document.getElementById('contacts-grid');
+      if (!list.length) {
+        grid.innerHTML = `<div class="col-span-full text-center py-10 text-xs text-slate-400 bg-white rounded-2xl border border-slate-200/80">暂无档案记录</div>`;
+        return;
+      }
+      grid.innerHTML = list.map(c => `
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="text-sm font-bold text-slate-900">${html_(c.name)}</div>
+              <div class="text-xs text-slate-500">${html_(c.contact || '无联系人')} · ${html_(c.phone || '-')}</div>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="openContactModal(${Number(c.id)})" class="text-xs text-teal-700 hover:underline">编辑</button>
+              <button onclick="deleteContact(${Number(c.id)})" class="text-xs text-rose-600 hover:underline">删除</button>
+            </div>
+          </div>
+          <div class="text-xs text-slate-500">${html_(c.address || '未填写地址')}</div>
+          ${c.remark ? `<div class="text-[11px] bg-slate-50 text-slate-600 px-2.5 py-1.5 rounded-lg">${html_(c.remark)}</div>` : ''}
+        </div>
+      `).join('');
+    }
+
+    function openContactModal(id = null) {
+      const isSup = contactType === 'suppliers';
+      const item = id ? state[contactType].find(x => Number(x.id) === Number(id)) : { name: '', contact: '', phone: '', address: '', remark: '' };
+      openModal(`
+        <h3 class="text-base font-bold text-slate-900">${id ? '编辑' : '新增'}${isSup ? '供应商' : '出库对象'}</h3>
+        <div class="space-y-3 text-xs">
+          <div><label class="block text-slate-600 mb-1">名称 *</label><input id="mc-name" value="${html_(item.name)}" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="block text-slate-600 mb-1">联系人</label><input id="mc-contact" value="${html_(item.contact)}" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></div>
+            <div><label class="block text-slate-600 mb-1">电话</label><input id="mc-phone" value="${html_(item.phone)}" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></div>
+          </div>
+          <div><label class="block text-slate-600 mb-1">地址</label><input id="mc-addr" value="${html_(item.address)}" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></div>
+          <div><label class="block text-slate-600 mb-1">备注</label><input id="mc-remark" value="${html_(item.remark)}" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" /></div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-600">取消</button>
+          <button onclick="saveContact(${id || 'null'})" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold">保存</button>
+        </div>
+      `);
+    }
+
+    function saveContact(id) {
+      const name = document.getElementById('mc-name').value.trim();
+      if (!name) return toast('名称不能为空', 'error');
+      const data = {
+        name,
+        contact: document.getElementById('mc-contact').value.trim(),
+        phone: document.getElementById('mc-phone').value.trim(),
+        address: document.getElementById('mc-addr').value.trim(),
+        remark: document.getElementById('mc-remark').value.trim()
+      };
+      if (id) {
+        const idx = state[contactType].findIndex(x => Number(x.id) === Number(id));
+        if (idx >= 0) state[contactType][idx] = { ...state[contactType][idx], ...data };
+      } else {
+        state[contactType].push({ id: nextId(state[contactType]), ...data, createdAt: nowLocalInput() });
+      }
+      saveState();
+      closeModal();
+      toast('档案已保存');
+      renderContacts();
+    }
+
+    function deleteContact(id) {
+      state[contactType] = state[contactType].filter(x => Number(x.id) !== Number(id));
+      saveState();
+      toast('档案已删除');
+      renderContacts();
+    }
+
+    // ---- LEGACY CSV / EXCEL / JSON IMPORT & EXPORT ----
+    function parseCsvLine(line) {
+      const res = [];
+      let cur = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+          else inQuotes = !inQuotes;
+        } else if (ch === ',' && !inQuotes) {
+          res.push(cur.trim());
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      res.push(cur.trim());
+      return res;
+    }
+
+    function csvEscape(v) {
+      let s = String(v ?? '');
+      if (typeof v === 'string' && /^\s*[=+@-]/.test(s) && !/^-\d+(\.\d+)?$/.test(s)) s = "'" + s;
+      return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    }
+
+    function downloadFile(filename, content, mime = 'text/csv;charset=utf-8;') {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportStockRecordsCsv() {
+      const header = '序号,类型,产品名称,单位,数量,单价,总金额,联系方,操作员,备注,日期';
+      const all = [
+        ...state.stock_in.map(r => ({ ...r, typeLabel: '入库', time: r.inTime, party: r.supplier })),
+        ...state.stock_out.map(r => ({ ...r, typeLabel: '出库', time: r.outTime, party: r.customer }))
+      ].sort((a, b) => String(b.time).localeCompare(String(a.time)));
+      const lines = all.map((r, i) => {
+        const p = getProductById(r.productId);
+        const total = ((Number(r.quantity) || 0) * (Number(r.price) || 0)).toFixed(2);
+        return [i + 1, r.typeLabel, p ? p.name : '未知', p ? p.unit : '', r.quantity, r.price, total, r.party || '', r.operator || '', r.remark || '', fmtTime(r.time)].map(csvEscape).join(',');
+      });
+      downloadFile(`出入库记录_${fmtDate(new Date().toISOString())}.csv`, '\uFEFF' + [header, ...lines].join('\n'));
+      toast('已导出「出入库记录」CSV');
+    }
+
+    function exportStockSummaryCsv() {
+      const header = '产品编码,产品名称,单位,分类,当前库存,最低库存,参考单价';
+      const lines = state.products.map(p => [p.code, p.name, p.unit, p.category, getProductStock(p.id), p.minStock, p.price].map(csvEscape).join(','));
+      downloadFile(`库存总览_${fmtDate(new Date().toISOString())}.csv`, '\uFEFF' + [header, ...lines].join('\n'));
+      toast('已导出「库存总览」CSV');
+    }
+
+    function exportSalesBillCsv(billNo) {
+      const items = state.stock_out.filter(r => String(r.billNo) === String(billNo));
+      if (!items.length) return;
+      const head = items[0];
+      const total = items.reduce((s, r) => s + (Number(r.quantity) || 0) * (Number(r.price) || 0), 0);
+      const lines = [
+        '销售单据',
+        `单号,${csvEscape(billNo)}`,
+        `出库时间,${csvEscape(fmtTime(head.outTime))}`,
+        `出库对象,${csvEscape(head.customer || '')}`,
+        `经办人,${csvEscape(head.operator || '')}`,
+        `备注,${csvEscape(head.remark || '')}`,
+        `合计金额,¥${total.toFixed(2)}`,
+        '',
+        '序号,产品名称,单位,数量,单价,小计,行备注',
+        ...items.map((r, i) => {
+          const p = getProductById(r.productId);
+          return [i + 1, p ? p.name : '', p ? p.unit : '', r.quantity, r.price, ((Number(r.quantity) || 0) * (Number(r.price) || 0)).toFixed(2), r.remark || ''].map(csvEscape).join(',');
+        })
+      ];
+      downloadFile(`销售单_${billNo}.csv`, '\uFEFF' + lines.join('\n'));
+      toast(`已导出销售单 ${billNo}`);
+    }
+
+    function exportContactsCsv(kind) {
+      const header = '名称,联系人,电话,地址,备注';
+      const lines = state[kind].map(c => [c.name, c.contact, c.phone, c.address, c.remark].map(csvEscape).join(','));
+      downloadFile(`${kind === 'suppliers' ? '供应商档案' : '客户档案'}_${fmtDate(new Date().toISOString())}.csv`, '\uFEFF' + [header, ...lines].join('\n'));
+      toast('已导出档案 CSV');
+    }
+
+    function exportCloudJson() {
+      const payload = { version: 2, exportedAt: new Date().toISOString(), source: 'inventory_cloud_web', data: state };
+      downloadFile(`inventory_cloud_backup_${fmtDate(new Date().toISOString())}.json`, JSON.stringify(payload, null, 2), 'application/json');
+      toast('已导出全量云端备份 JSON');
+    }
+
+    function downloadSampleRecordsCsv() {
+      const content = '\uFEFF序号,类型,产品名称,单位,数量,单价,总金额,联系方,操作员,备注,日期\n1,入库,精选白毫银针 50g,盒,50,68,3400,福鼎山源茶厂,Pen,旧APK测试导入,2026-12-20 10:00\n2,出库,古树红茶礼盒 120g,盒,12,188,2256,Amazon US 仓库,Pen,自动建档测试,2026-12-21 15:30';
+      downloadFile('示例_出入库记录.csv', content);
+    }
+
+    function downloadSampleSummaryCsv() {
+      const content = '\uFEFF产品编码,产品名称,单位,分类,当前库存,最低库存,参考单价\nCW-NEW-01,陈年老白茶饼 300g,饼,白茶,40,15,268\nCW-NEW-02,蜜香红茶散装 100g,罐,红茶,25,10,138';
+      downloadFile('示例_库存总览.csv', content);
+    }
+
+    function resetDemoData() {
+      if (IS_GAS) return;
+      openModal(`
+        <h3 class="text-base font-bold text-slate-900">重置演示数据</h3>
+        <p class="text-xs text-slate-600">这将恢复初始示例数据，清除当前浏览器里临时修改或导入的数据。确定继续？</p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-600">取消</button>
+          <button onclick="state = getDefaultState(); saveState(); closeModal(); toast('已重置为初始演示数据'); renderCurrentTab();" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">确定重置</button>
+        </div>
+      `);
+    }
+
+    // Drag & Drop support
+    const dz = document.getElementById('dropzone');
+    ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('border-teal-600', 'bg-teal-50/50'); }));
+    ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('border-teal-600', 'bg-teal-50/50'); }));
+    dz.addEventListener('drop', e => { if (e.dataTransfer.files[0]) handleImportFile(e.dataTransfer.files[0]); });
+
+    function handleImportFile(file) {
+      if (!file) return;
+      const name = file.name.toLowerCase();
+      if (name.endsWith('.json')) {
+        const reader = new FileReader();
+        reader.onload = e => {
+          try {
+            const obj = JSON.parse(e.target.result);
+            const data = obj.data || obj;
+            if (!Array.isArray(data.products)) return toast('JSON 格式不匹配：缺少 products 数组', 'error');
+            pendingImport = { type: 'cloud_json', data, rows: data.products.slice(0, 6) };
+            showImportPreview(`识别为：全量云端备份 JSON（产品 ${data.products.length}、入库 ${(data.stock_in||[]).length}、出库 ${(data.stock_out||[]).length}）`, ['编码', '名称', '分类', '单位', '单价'], data.products.slice(0, 6).map(p => [p.code, p.name, p.category, p.unit, p.price]));
+          } catch (err) { toast('JSON 解析失败', 'error'); }
+        };
+        reader.readAsText(file, 'utf-8');
+        return;
+      }
+
+      if (name.endsWith('.xlsx') || name.endsWith('.xls')) {
+        if (!window.XLSX) return toast('Excel 解析组件未加载', 'error');
+        const reader = new FileReader();
+        reader.onload = e => {
+          try {
+            const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+            const sh = wb.Sheets[wb.SheetNames[0]];
+            const aoa = XLSX.utils.sheet_to_json(sh, { header: 1 }).filter(r => r && r.some(c => String(c ?? '').trim()));
+            if (aoa.length < 2) return toast('Excel 文件为空或无数据行', 'error');
+            const headers = aoa[0].map(h => String(h ?? '').trim());
+            const body = aoa.slice(1);
+            pendingImport = { type: 'products_excel', headers, rows: body };
+            showImportPreview(`识别为：产品信息 Excel（共 ${body.length} 行数据）`, headers.slice(0, 8), body.slice(0, 6).map(r => headers.slice(0, 8).map((_, i) => r[i] ?? '')));
+          } catch (err) { toast('Excel 解析失败：' + err.message, 'error'); }
+        };
+        reader.readAsArrayBuffer(file);
+        return;
+      }
+
+      // CSV
+      const reader = new FileReader();
+      reader.onload = e => {
+        const text = String(e.target.result || '').replace(/^\uFEFF/, '');
+        const lines = text.split(/\r?\n/).filter(l => l.trim());
+        if (lines.length < 2) return toast('CSV 文件为空或无数据行', 'error');
+        const headers = parseCsvLine(lines[0]);
+        const body = lines.slice(1).map(parseCsvLine);
+        const selType = document.getElementById('import-type').value;
+        let detected = selType;
+        if (selType === 'auto') {
+          const hStr = headers.join(',');
+          if (hStr.includes('类型') && hStr.includes('联系方')) detected = 'records_csv';
+          else if (hStr.includes('当前库存') && hStr.includes('最低库存')) detected = 'summary_csv';
+          else if (hStr.includes('联系人') && hStr.includes('电话')) detected = 'suppliers_csv';
+          else detected = 'products_excel';
+        }
+        pendingImport = { type: detected, headers, rows: body };
+        const labels = {
+          records_csv: '出入库记录 CSV（旧 APK 格式）',
+          summary_csv: '库存总览 CSV（旧 APK 格式）',
+          products_excel: '产品信息 CSV（A–H 列）',
+          suppliers_csv: '供应商档案 CSV',
+          customers_csv: '客户档案 CSV'
+        };
+        showImportPreview(`识别为：${labels[detected] || detected}（共 ${body.length} 行）`, headers, body.slice(0, 6));
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    function showImportPreview(title, headers, sampleRows) {
+      document.getElementById('import-preview').classList.remove('hidden');
+      document.getElementById('import-preview-title').textContent = title;
+      const tbl = document.getElementById('import-preview-table');
+      tbl.innerHTML = `
+        <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+          <tr>${headers.map(h => `<th class="py-2 px-2.5 font-semibold whitespace-nowrap">${html_(h)}</th>`).join('')}</tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ${sampleRows.map(r => `<tr>${headers.map((_, i) => `<td class="py-1.5 px-2.5 text-slate-700 whitespace-nowrap">${html_(r[i] ?? '')}</td>`).join('')}</tr>`).join('')}
+        </tbody>
+      `;
+    }
+
+    function clearImportPreview() {
+      pendingImport = null;
+      document.getElementById('import-preview').classList.add('hidden');
+      document.getElementById('file-input').value = '';
+    }
+
+    function findOrCreateProductByName(name, defaults = {}) {
+      const existing = state.products.find(p => p.name.trim() === name.trim());
+      if (existing) return existing;
+      const newP = {
+        id: nextId(state.products),
+        code: defaults.code || '',
+        name: name.trim(),
+        spec: defaults.spec || '',
+        unit: defaults.unit || '个',
+        category: defaults.category || '未分类',
+        price: Number(defaults.price) || 0,
+        minStock: Number(defaults.minStock) || 10,
+        remark: defaults.remark || '导入自动创建',
+        createdAt: nowLocalInput()
+      };
+      state.products.push(newP);
+      return newP;
+    }
+
+    function commitImport() {
+      if (IS_GAS) return toast('云端仅支持预览，未导入数据。', 'info');
+      if (!pendingImport) return;
+      const { type, rows } = pendingImport;
+      let added = 0, skipped = 0;
+
+      if (type === 'cloud_json') {
+        const d = pendingImport.data;
+        state = {
+          products: d.products || [],
+          stock_in: d.stock_in || [],
+          stock_out: d.stock_out || [],
+          suppliers: d.suppliers || [],
+          customers: d.customers || []
+        };
+        saveState();
+        clearImportPreview();
+        toast('已完整恢复全量云端备份 JSON！');
+        renderOverview();
+        return;
+      }
+
+      if (type === 'summary_csv') {
+        // 产品编码,产品名称,单位,分类,当前库存,最低库存,参考单价
+        const initStock = document.getElementById('import-init-stock').checked;
+        rows.forEach(r => {
+          const code = String(r[0] ?? '').trim();
+          const name = String(r[1] ?? '').trim();
+          if (!name) return;
+          const exists = state.products.some(p => p.name.trim() === name);
+          if (exists) { skipped++; return; }
+          const p = findOrCreateProductByName(name, {
+            code, unit: r[2] || '个', category: r[3] || '未分类', minStock: r[5] || 0, price: r[6] || 0
+          });
+          added++;
+          const curQty = Number(r[4]) || 0;
+          if (initStock && curQty > 0) {
+            state.stock_in.push({
+              id: nextId(state.stock_in),
+              billNo: 'RK-INIT-' + fmtDate(new Date().toISOString()).replace(/-/g, ''),
+              productId: p.id, quantity: curQty, price: Number(r[6]) || 0,
+              supplier: '旧系统期初导入', operator: 'System', remark: '库存总览 CSV 期初库存',
+              inTime: nowLocalInput(), createdAt: nowLocalInput()
+            });
+          }
+        });
+        toast(`库存总览导入完成：新建 ${added} 种产品，跳过重复 ${skipped} 种`);
+      } else if (type === 'products_excel') {
+        // A:名称 B:编码 C:规格 D:单位 E:分类 F:单价 G:最低库存 H:备注
+        rows.forEach(r => {
+          const name = String(r[0] ?? '').trim();
+          if (!name) return;
+          if (state.products.some(p => p.name.trim() === name)) { skipped++; return; }
+          findOrCreateProductByName(name, {
+            code: r[1] || '', spec: r[2] || '', unit: r[3] || '个', category: r[4] || '未分类',
+            price: r[5] || 0, minStock: r[6] || 0, remark: r[7] || ''
+          });
+          added++;
+        });
+        toast(`产品档案导入完成：新建 ${added} 种，跳过重复 ${skipped} 种`);
+      } else if (type === 'records_csv') {
+        // 序号,类型,产品名称,单位,数量,单价,总金额,联系方,操作员,备注,日期
+        const billMap = new Map();
+        rows.forEach(r => {
+          const tLabel = String(r[1] ?? '').trim();
+          const pName = String(r[2] ?? '').trim();
+          let qty = Number(r[4]) || 0;
+          const price = Number(r[5]) || 0;
+          const amt = Number(r[6]) || 0;
+          if (price > 0 && amt > 0) {
+            const inferred = Number((amt / price).toFixed(4));
+            if (Math.abs(inferred - qty) > 1e-4) qty = inferred;
+          }
+          if (!pName || qty <= 0) { skipped++; return; }
+          const p = findOrCreateProductByName(pName, { unit: r[3] || '斤', price });
+          const party = String(r[7] ?? '').trim();
+          const op = String(r[8] ?? '').trim() || 'Pen';
+          const remark = String(r[9] ?? '').trim();
+          let dt = String(r[10] ?? '').trim();
+          if (!dt || dt.startsWith('00:00:00')) dt = '2026-04-16T00:00';
+          else if (dt.length === 10) dt = dt + 'T12:00';
+          const isIn = tLabel.includes('入');
+          const key = `${isIn ? 'RK' : 'CK'}|${dt.slice(0, 16)}|${party}|${op}`;
+          if (!billMap.has(key)) billMap.set(key, `${isIn ? 'RK' : 'CK'}-IMP-${String(billMap.size + 1).padStart(3, '0')}`);
+          const billNo = billMap.get(key);
+          if (isIn) {
+            state.stock_in.push({ id: nextId(state.stock_in), billNo, productId: p.id, quantity: qty, price, supplier: party, operator: op, remark, inTime: dt, createdAt: nowLocalInput() });
+          } else {
+            state.stock_out.push({ id: nextId(state.stock_out), billNo, productId: p.id, quantity: qty, price, customer: party, operator: op, remark, outTime: dt, createdAt: nowLocalInput() });
+          }
+          added++;
+        });
+        toast(`出入库记录导入完成：导入 ${added} 条，跳过无效 ${skipped} 条`);
+      } else if (type === 'suppliers_csv' || type === 'customers_csv') {
+        const arr = state[type === 'suppliers_csv' ? 'suppliers' : 'customers'];
+        rows.forEach(r => {
+          const name = String(r[0] ?? '').trim();
+          if (!name || arr.some(x => x.name === name)) { skipped++; return; }
+          arr.push({ id: nextId(arr), name, contact: r[1] || '', phone: r[2] || '', address: r[3] || '', remark: r[4] || '', createdAt: nowLocalInput() });
+          added++;
+        });
+        toast(`档案导入完成：新增 ${added} 条，跳过重复 ${skipped} 条`);
+      }
+
+      saveState();
+      clearImportPreview();
+      renderCurrentTab();
+    }
+
+    // ---- AI COMMAND SIMULATOR ----
+    function setAiPreset(txt) {
+      document.getElementById('ai-cmd-input').value = txt;
+      parseAiCommand();
+    }
+
+    function parseAiCommand() {
+      const cmd = (document.getElementById('ai-cmd-input').value || '').trim();
+      const box = document.getElementById('ai-payload-box');
+      if (cmd.includes('查') || cmd.includes('多少') || cmd.includes('库存')) {
+        currentAiPayload = { method: 'GET', endpoint: '/exec?action=all', summary: state.products.map(p => ({ name: p.name, stock: getProductStock(p.id), unit: p.unit })) };
+      } else {
+        const qtyMatch = cmd.match(/(\d+(?:\.\d+)?)/);
+        const qty = qtyMatch ? Number(qtyMatch[1]) : 10;
+        const matchedProd = state.products.find(p => cmd.includes(p.name.split(' ')[0])) || state.products[0];
+        const matchedCust = state.customers.find(c => cmd.includes(c.name.split(' ')[0])) || state.customers[0];
+        currentAiPayload = {
+          method: 'POST',
+          endpoint: '/exec',
+          action: 'stock_out',
+          billNo: genBillNo('CK'),
+          customer: matchedCust ? matchedCust.name : '默认客户',
+          operator: 'AI-Agent',
+          remark: '由 AI 指令自动生成：' + cmd,
+          items: matchedProd ? [{ productId: matchedProd.id, productName: matchedProd.name, quantity: qty, price: matchedProd.price }] : []
+        };
+      }
+      box.textContent = JSON.stringify(currentAiPayload, null, 2);
+    }
+
+    function executeAiPayload() {
+      if (!currentAiPayload) parseAiCommand();
+      if (currentAiPayload.method === 'GET') {
+        toast(`AI 演练读取页面库存：共 ${state.products.length} 种产品`, 'info');
+        return;
+      }
+      if (IS_GAS) return toast('仅演练，库存未变动。', 'info');
+      const item = (currentAiPayload.items || [])[0];
+      if (!item) return toast('未匹配到产品', 'error');
+      const billNo = genBillNo('CK');
+      state.stock_out.push({
+        id: nextId(state.stock_out),
+        billNo,
+        productId: Number(item.productId),
+        quantity: Number(item.quantity),
+        price: Number(item.price) || 0,
+        customer: currentAiPayload.customer,
+        operator: 'AI-Agent',
+        remark: currentAiPayload.remark,
+        outTime: nowLocalInput(),
+        createdAt: nowLocalInput()
+      });
+      saveState();
+      toast(`AI 已模拟执行出库！单号 ${billNo}，${item.productName} -${item.quantity}`);
+      parseAiCommand();
+    }
+
+    // ---- MODAL ----
+    function openModal(html) {
+      document.getElementById('modal-box').innerHTML = html;
+      document.getElementById('modal-backdrop').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeModal() {
+      document.getElementById('modal-backdrop').classList.add('hidden');
+    }
+
+    // ---- INIT ----
+    document.querySelectorAll('.nav-btn, .mob-nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+    document.getElementById('modal-backdrop').addEventListener('click', e => {
+      if (e.target.id === 'modal-backdrop') closeModal();
+    });
+
+    switchTab('overview');
+
+    // ---- GOOGLE APPS SCRIPT CLOUD BRIDGE (Apps Script + Standalone PWA) ----
+    const INVENTORY_TOKEN_KEY = 'chawu_inventory_api_token_session_v1';
+    const INVENTORY_LOCAL_TOKEN_KEY = 'chawu_inventory_api_token_local_v1';
+    let inventoryToken = '';
+
+    let sessionVersion = 0;
+    let syncVersion = 0;
+    function showInventoryGate_(message) {
+      document.body.classList.add('locked');
+      const gate = document.getElementById('inventory-auth-gate');
+      const errEl = document.getElementById('inventory-auth-error');
+      const input = document.getElementById('inventory-api-token');
+      if (gate) gate.style.display = 'flex';
+      if (errEl) errEl.textContent = message || '';
+      if (input) {
+        input.value = '';
+        setTimeout(() => { try { input.focus(); } catch (e) {} }, 50);
+      }
+      const stEl = document.getElementById('sync-status-text');
+      if (stEl) stEl.textContent = '云端已锁定 · 等待输入 API_TOKEN';
+    }
+
+    function clearInventoryToken_() {
+      ++sessionVersion;
+      ++syncVersion;
+      inventoryToken = '';
+      try { sessionStorage.removeItem(INVENTORY_TOKEN_KEY); } catch (e) {}
+      try { localStorage.removeItem(INVENTORY_LOCAL_TOKEN_KEY); } catch (e) {}
+      state = getDefaultState();
+      inBillRows = [];
+      outBillRows = [];
+      currentAiPayload = null;
+      confirmedDraft = null;
+      closeModal();
+      clearImportPreview();
+      if (trendChart) { trendChart.destroy(); trendChart = null; }
+      document.querySelectorAll('main input, main textarea').forEach(el => { el.value = el.defaultValue || ''; });
+      document.querySelectorAll('#modal-box,#toast-container,#ai-payload-box,#import-preview-table,#import-preview-title,#kpi-grid,#low-stock-list,#contacts-grid,#q-stats,tbody,#in-supplier,#out-customer,[id$="-rows"],[id$="-bills-list"],[id$="-total"],[id$="-billno-preview"]').forEach(el => { el.textContent = ''; });
+    }
+
+    function lockInventoryNow() {
+      clearInventoryToken_();
+      showInventoryGate_('已退出锁定并清除本机密钥。');
+    }
+
+    function buildHttpRequest_(fnName, args) {
+      if (fnName === 'apiGetAll') {
+        const url = `${CLOUD_API_URL}?action=all&token=${encodeURIComponent(inventoryToken)}&_ts=${Date.now()}`;
+        return { url, init: { method: 'GET', redirect: 'follow', cache: 'no-store' }, unwrapData: true };
+      }
+      let payload;
+      switch (fnName) {
+        case 'apiStockIn':
+          payload = Object.assign({}, args[0] || {}, { action: 'stock_in', token: inventoryToken });
+          break;
+        case 'apiStockOut':
+          payload = Object.assign({}, args[0] || {}, { action: 'stock_out', token: inventoryToken });
+          break;
+        case 'apiSaveProduct':
+          payload = { action: 'save_product', token: inventoryToken, product: args[0] || {} };
+          break;
+        case 'apiDeleteProduct':
+          payload = { action: 'delete_product', token: inventoryToken, id: args[0] };
+          break;
+        case 'apiSaveContact':
+          payload = { action: 'save_contact', token: inventoryToken, kind: args[0], contact: args[1] || {} };
+          break;
+        case 'apiDeleteContact':
+          payload = { action: 'delete_contact', token: inventoryToken, kind: args[0], id: args[1] };
+          break;
+        case 'apiDeleteBill':
+          payload = { action: 'delete_bill', token: inventoryToken, mode: args[0], billNo: args[1] };
+          break;
+        case 'apiBatchImport':
+          payload = Object.assign({}, args[0] || {}, { action: 'batch_import', token: inventoryToken });
+          break;
+        default:
+          throw new Error('不支持的操作：' + fnName);
+      }
+      return {
+        url: CLOUD_API_URL,
+        init: {
+          method: 'POST',
+          redirect: 'follow',
+          cache: 'no-store',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        },
+        unwrapData: false
+      };
+    }
+
+    function validateCloudResult_(fnName, args, result) {
+      if (fnName === 'apiGetAll') {
+        if (!result || !Object.keys(getDefaultState()).every(key => Array.isArray(result[key]))) {
+          throw new Error('云端返回数据格式异常');
+        }
+      } else if (!result || (result.ok !== true &&
+          !(fnName === 'apiStockOut' && result.ok === false && result.code === 'INSUFFICIENT_STOCK'))) {
+        throw new Error(result && result.error || '云端写入结果异常，请先核对流水');
+      }
+      if ((fnName === 'apiStockIn' || fnName === 'apiStockOut') && result.ok === true &&
+          (!result.billNo || result.count !== args[0].items.length)) {
+        throw new Error('单据回执异常，请先核对流水');
+      }
+      return result;
+    }
+
+    function gasCall(fnName, ...args) {
+      const version = sessionVersion;
+      if (isAppsScriptHost_()) {
+        return new Promise((resolve, reject) => {
+          google.script.run
+            .withSuccessHandler(result => {
+              if (version !== sessionVersion) return reject(new Error('会话已失效'));
+              try { resolve(validateCloudResult_(fnName, args, result)); } catch (e) { reject(e); }
+            })
+            .withFailureHandler(err => {
+              if (version !== sessionVersion) return reject(new Error('会话已失效'));
+              if (/Unauthorized/i.test(String(err))) {
+                clearInventoryToken_();
+                showInventoryGate_('密钥无效或会话已失效，请重新输入 API_TOKEN。');
+              }
+              reject(new Error(/Unauthorized/i.test(String(err)) ? '请重新解锁' : String(err)));
+            })
+            .uiApi({ token: inventoryToken, method: fnName, args: args });
+        });
+      }
+
+      // Standalone PWA HTTPS fetch bridge (zero backend changes)
+      return (async () => {
+        const req = buildHttpRequest_(fnName, args);
+        const resp = await fetch(req.url, req.init);
+        if (!resp.ok) throw new Error('云端网络响应异常（HTTP ' + resp.status + '）');
+        const text = await resp.text();
+        let parsed;
+        try { parsed = JSON.parse(text); } catch (e) {
+          throw new Error('云端返回格式异常，请确认网络可访问 Google Apps Script');
+        }
+        if (version !== sessionVersion) throw new Error('会话已失效');
+        if (parsed && parsed.ok === false && /Unauthorized/i.test(String(parsed.error || ''))) {
+          clearInventoryToken_();
+          showInventoryGate_('密钥无效或会话已失效，请重新输入 API_TOKEN。');
+          throw new Error('请重新解锁');
+        }
+        const result = req.unwrapData ? (parsed && parsed.ok === true ? parsed.data : null) : parsed;
+        return validateCloudResult_(fnName, args, result);
+      })();
+    }
+
+    async function unlockInventory(event) {
+      if (event && event.preventDefault) event.preventDefault();
+      const input = document.getElementById('inventory-api-token');
+      const rememberEl = document.getElementById('inventory-remember-token');
+      const errEl = document.getElementById('inventory-auth-error');
+      const btn = document.getElementById('inventory-auth-submit');
+      const candidate = String(input.value || '').trim();
+      const remember = Boolean(rememberEl && rememberEl.checked);
+      if (!candidate) {
+        if (errEl) errEl.textContent = '请输入 API_TOKEN。';
+        return;
+      }
+      if (btn && btn.disabled) return;
+      ++sessionVersion;
+      ++syncVersion;
+      inventoryToken = candidate;
+      if (errEl) errEl.textContent = '';
+      if (btn) { btn.disabled = true; btn.textContent = '正在验证并同步…'; }
+      try {
+        const data = await gasCall('apiGetAll');
+        try { sessionStorage.setItem(INVENTORY_TOKEN_KEY, inventoryToken); } catch (e) {}
+        try {
+          if (remember) localStorage.setItem(INVENTORY_LOCAL_TOKEN_KEY, inventoryToken);
+          else localStorage.removeItem(INVENTORY_LOCAL_TOKEN_KEY);
+        } catch (e) {}
+        state = data;
+        saveState();
+        hideInventoryGate_();
+        input.value = '';
+        renderCurrentTab();
+        const stEl = document.getElementById('sync-status-text');
+        if (stEl) stEl.textContent = '已同步 Google 云盘（可手动刷新）';
+        toast(remember ? '已解锁并记住本机密钥' : '已解锁并同步云端库存');
+      } catch (err) {
+        clearInventoryToken_();
+        showInventoryGate_('密钥无效或暂无法连接云端，请核对后重试。');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '解锁并同步云端库存'; }
+      }
+    }
+
+    function hideInventoryGate_() {
+      document.body.classList.remove('locked');
+      document.getElementById('inventory-auth-gate').style.display = 'none';
+    }
+
+    async function syncFromCloud(showToast) {
+      if (!IS_GAS || !inventoryToken) return;
+      const sync = ++syncVersion;
+      const stEl = document.getElementById('sync-status-text');
+      if (stEl) stEl.textContent = '正在同步 Google 云盘…';
+      try {
+        const data = await gasCall('apiGetAll');
+        if (sync !== syncVersion) return;
+        state = data;
+        saveState();
+        hideInventoryGate_();
+        renderCurrentTab();
+        if (stEl) stEl.textContent = '已同步 Google 云盘（可手动刷新）';
+        if (showToast) toast('已从 Google 云盘拉取最新库存');
+      } catch (err) {
+        if (sync !== syncVersion) return;
+        if (document.body.classList.contains('locked')) {
+          showInventoryGate_('暂无法同步云端，请重试解锁。');
+          return;
+        }
+        if (stEl) stEl.textContent = '云端同步失败（请重试）';
+        toast('同步失败：' + err, 'error');
+      }
+    }
+
+    // Wrap mutating actions to also persist to Google Sheet when running in Apps Script
+    const submitting = { in: false, out: false };
+    let confirmedDraft = null;
+    function validRows_(rows) {
+      return rows.length && rows.every(r => getProductById(r.productId) &&
+        Number.isFinite(Number(r.quantity)) && Number(r.quantity) > 0 && Number.isFinite(Number(r.price)));
+    }
+
+    const _origSubmitIn = submitStockIn;
+    submitStockIn = async function() {
+      if (!IS_GAS) return _origSubmitIn();
+      if (submitting.in) return;
+      const valid = inBillRows;
+      if (!validRows_(valid)) return toast('请核对每一行入库产品、数量和单价', 'error');
+      const payload = {
+        supplier: document.getElementById('in-supplier').value,
+        operator: document.getElementById('in-operator').value.trim() || 'Pen',
+        inTime: document.getElementById('in-time').value || nowLocalInput(),
+        remark: document.getElementById('in-remark').value.trim(),
+        items: valid.map(r => ({ productId: Number(r.productId), productName: getProductById(r.productId).name, quantity: Number(r.quantity), price: Number(r.price) || 0, remark: r.remark || '' }))
+      };
+      submitting.in = true;
+      toast('正在写入 Google 云盘…', 'info');
+      try {
+        const res = await gasCall('apiStockIn', payload);
+        inBillRows = [];
+        document.getElementById('in-remark').value = '';
+        await syncFromCloud(false);
+        toast(`云端入库成功！单号 ${res.billNo}`);
+      } catch (err) { toast('未确认写入，请先核对流水：' + err, 'error'); }
+      finally { submitting.in = false; }
+    };
+
+    const _origSubmitOut = submitStockOut;
+    submitStockOut = async function(force) {
+      if (!IS_GAS) return _origSubmitOut(force);
+      if (submitting.out) return;
+      const valid = outBillRows;
+      if (!validRows_(valid)) return toast('请核对每一行出库产品、数量和单价', 'error');
+      const payload = {
+        customer: document.getElementById('out-customer').value,
+        operator: document.getElementById('out-operator').value.trim() || 'Pen',
+        outTime: document.getElementById('out-time').value || nowLocalInput(),
+        remark: document.getElementById('out-remark').value.trim(),
+        allowShortage: force === true,
+        items: valid.map(r => ({ productId: Number(r.productId), productName: getProductById(r.productId).name, quantity: Number(r.quantity), price: Number(r.price) || 0, remark: r.remark || '' }))
+      };
+      const draft = JSON.stringify({ ...payload, allowShortage: false });
+      if (force === true && draft !== confirmedDraft) return toast('单据已变更，请重新提交核对库存', 'error');
+      confirmedDraft = null;
+      submitting.out = true;
+      toast('正在写入 Google 云盘…', 'info');
+      try {
+        const res = await gasCall('apiStockOut', payload);
+        if (res && res.ok === false && res.code === 'INSUFFICIENT_STOCK') {
+          confirmedDraft = draft;
+          const names = (res.shortages || []).map(s => `${s.name}（需 ${s.requested}${s.unit || ''} / 现存 ${s.available}${s.unit || ''}）`).join('、');
+          return openModal(`
+            <h3 class="text-base font-bold text-slate-900">实时库存不足提示</h3>
+            <p class="text-xs text-slate-600 leading-relaxed">服务器按最新流水核算后发现库存不足：<strong>${html_(names)}</strong>。本次尚未写入任何出库记录。是否确认仍然出库？</p>
+            <div class="flex justify-end gap-2 pt-2">
+              <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-600">取消</button>
+              <button onclick="closeModal(); submitStockOut(true);" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">确认仍然出库</button>
+            </div>
+          `);
+        }
+        outBillRows = [];
+        document.getElementById('out-remark').value = '';
+        await syncFromCloud(false);
+        toast(`云端出库成功！单号 ${res.billNo}`);
+      } catch (err) { toast('未确认写入，请先核对流水：' + err, 'error'); }
+      finally { submitting.out = false; }
+    };
+
+    const _origSaveProduct = saveProduct;
+    saveProduct = async function(id) {
+      if (!IS_GAS) return _origSaveProduct(id);
+      const name = document.getElementById('mp-name').value.trim();
+      if (!name) return toast('产品名称不能为空', 'error');
+      const data = {
+        id: id || null, name,
+        code: document.getElementById('mp-code').value.trim(),
+        spec: document.getElementById('mp-spec').value.trim(),
+        unit: document.getElementById('mp-unit').value.trim() || '斤',
+        category: document.getElementById('mp-cat').value.trim() || '未分类',
+        price: Number(document.getElementById('mp-price').value) || 0,
+        minStock: Number(document.getElementById('mp-min').value) || 0,
+        remark: document.getElementById('mp-remark').value.trim()
+      };
+      closeModal();
+      toast('正在保存到 Google 云盘…', 'info');
+      try {
+        await gasCall('apiSaveProduct', data);
+        await syncFromCloud(false);
+        toast('产品已同步到云端');
+      } catch (err) { toast('保存失败：' + err, 'error'); }
+    };
+
+    const _origConfirmDelProd = confirmDeleteProduct;
+    confirmDeleteProduct = async function(id) {
+      if (!IS_GAS) return _origConfirmDelProd(id);
+      closeModal();
+      toast('正在从云端删除…', 'info');
+      try {
+        await gasCall('apiDeleteProduct', id);
+        await syncFromCloud(false);
+        toast('已从云端删除产品');
+      } catch (err) { toast('删除失败：' + err, 'error'); }
+    };
+
+    const _origSaveContact = saveContact;
+    saveContact = async function(id) {
+      if (!IS_GAS) return _origSaveContact(id);
+      const name = document.getElementById('mc-name').value.trim();
+      if (!name) return toast('名称不能为空', 'error');
+      const data = {
+        id: id || null, name,
+        contact: document.getElementById('mc-contact').value.trim(),
+        phone: document.getElementById('mc-phone').value.trim(),
+        address: document.getElementById('mc-addr').value.trim(),
+        remark: document.getElementById('mc-remark').value.trim()
+      };
+      closeModal();
+      toast('正在保存档案到云端…', 'info');
+      try {
+        await gasCall('apiSaveContact', contactType, data);
+        await syncFromCloud(false);
+        toast('档案已同步到云端');
+      } catch (err) { toast('保存失败：' + err, 'error'); }
+    };
+
+    const _origDeleteContact = deleteContact;
+    deleteContact = async function(id) {
+      if (!IS_GAS) return _origDeleteContact(id);
+      toast('正在从云端删除…', 'info');
+      try {
+        await gasCall('apiDeleteContact', contactType, id);
+        await syncFromCloud(false);
+        toast('档案已删除');
+      } catch (err) { toast('删除失败：' + err, 'error'); }
+    };
+
+    const _origConfirmDelBill = confirmDeleteBill;
+    confirmDeleteBill = async function(mode, billNo) {
+      if (!IS_GAS) return _origConfirmDelBill(mode, billNo);
+      closeModal();
+      toast('正在撤销云端单据…', 'info');
+      try {
+        await gasCall('apiDeleteBill', mode, billNo);
+        await syncFromCloud(false);
+        toast(`已从云端撤销单据 ${billNo}`);
+      } catch (err) { toast('撤销失败：' + err, 'error'); }
+    };
+
+    if (IS_GAS) {
+      document.body.classList.add('locked');
+      document.getElementById('import-init-stock').parentElement.style.display = 'none';
+      document.querySelectorAll('[onclick="commitImport()"],[onclick="resetDemoData()"]').forEach(el => el.style.display = 'none');
+      document.getElementById('cloud-sync-btn').classList.remove('hidden');
+      const lockBtn = document.getElementById('cloud-lock-btn');
+      if (lockBtn) lockBtn.classList.remove('hidden');
+      try {
+        inventoryToken = sessionStorage.getItem(INVENTORY_TOKEN_KEY)
+          || localStorage.getItem(INVENTORY_LOCAL_TOKEN_KEY)
+          || '';
+      } catch (e) {}
+      if (inventoryToken) syncFromCloud(false);
+      else showInventoryGate_('请输入 API_TOKEN 解锁。');
+    }
+
+    if ('serviceWorker' in navigator && !isAppsScriptHost_()) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+  </script>
+</body>
+</html>
